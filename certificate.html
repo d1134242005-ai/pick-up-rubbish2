@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SDGs 性別平權 - 第三關：破除刻板印象迷宮</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts 繁體中文字型 Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* 全局字體與基礎防誤觸設定 */
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      background: linear-gradient(160deg, #dcfce7 0%, #fef9c3 50%, #e0f2fe 100%);
+      overflow-x: hidden;
+    }
+
+    /* 彈窗出現動畫 */
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.92) translateY(14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 道具欄收集閃光動畫 */
+    @keyframes itemCollectBounce {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    .item-collected-anim {
+      animation: itemCollectBounce 0.45s ease-out;
+    }
+
+    /* 虛擬方向鍵按壓效果 */
+    .dpad-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .dpad-btn:active {
+      transform: scale(0.9);
+    }
+
+    /* 迷宮畫布容器陰影 */
+    #maze-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 1.25rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+  <!-- 頂部導覽列 / HUD：左上角標題、右上角道具與破除迷思進度、重新開始與上一關連結 -->
+  <header class="w-full z-30 px-3 py-2.5 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-between gap-2 bg-white/90 backdrop-blur-md shadow-md border-b-2 border-emerald-200">
+    <!-- 左上角：標題與關卡徽章 -->
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FF3A21] text-white flex flex-col items-center justify-center font-black leading-none shadow-sm shrink-0">
+        <span class="text-[10px] tracking-wider">SDG</span>
+        <span class="text-lg">5</span>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-base sm:text-xl font-black text-slate-800 tracking-wide">
+            SDGs 性別平權 - 第三關：破除刻板印象迷宮
+          </h1>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black border border-emerald-300">
+            最終關卡 LV.3
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 font-medium hidden md:block">
+          收集 5 項平權道具，逐一破除迷思路障，抵達「平權終點大門」！
+        </p>
+      </div>
+    </div>
+
+    <!-- 右上角：HUD 計分板與導覽控制按鈕 -->
+    <div class="flex items-center gap-2 sm:gap-2.5 ml-auto flex-wrap">
+      <!-- 進度統計膠囊 -->
+      <div class="flex items-center gap-3 bg-amber-50 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-2xl border-2 border-amber-300 shadow-sm">
+        <div class="text-xs sm:text-sm font-black text-slate-700">
+          已收集道具：<span id="hud-items-count" class="text-amber-600 text-base sm:text-lg">0</span> <span class="text-slate-400 text-xs">/ 5</span>
+        </div>
+        <div class="h-4 w-[2px] bg-amber-200"></div>
+        <div class="text-xs sm:text-sm font-black text-slate-700">
+          破除迷思：<span id="hud-busted-count" class="text-[#FF3A21] text-base sm:text-lg">0</span> <span class="text-slate-400 text-xs">/ 5</span>
+        </div>
+      </div>
+
+      <!-- 音效開關按鈕 -->
+      <button id="mute-toggle-btn" type="button" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm border border-slate-300 transition" title="切換音效">
+        🔊 <span class="hidden lg:inline">音效開</span>
+      </button>
+
+      <!-- 重新開始按鈕 (重新載入 level3.html) -->
+      <button id="restart-btn" type="button" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs sm:text-sm border border-rose-300 transition flex items-center gap-1">
+        <span>🔄</span>
+        <span>重新開始</span>
+      </button>
+
+      <!-- 返回上一關連結 -->
+      <a href="level2.html" class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-xs sm:text-sm border border-sky-300 transition hidden sm:inline-flex items-center gap-1">
+        <span>⬅</span>
+        <span>第二關</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- 平權道具背包列 (顯示 5 項道具收集與破除狀態) -->
+  <section class="w-full max-w-6xl mx-auto px-3 pt-3 sm:px-6">
+    <div class="bg-white/90 backdrop-blur-sm rounded-2xl p-2.5 sm:p-3 shadow-md border-2 border-emerald-200">
+      <div class="flex items-center justify-between mb-2 px-1">
+        <span class="text-xs sm:text-sm font-black text-emerald-800 flex items-center gap-1.5">
+          <span>🎒 平權道具背包</span>
+          <span class="text-slate-400 font-medium text-xs hidden sm:inline">（點擊道具可查看對應的迷思路障線索）</span>
+        </span>
+        <button id="help-btn" type="button" class="text-xs font-bold text-sky-600 hover:text-sky-800 underline">
+          📖 遊戲說明
+        </button>
+      </div>
+      <div id="inventory-bar" class="grid grid-cols-5 gap-1.5 sm:gap-3">
+        <!-- 由 JS 動態渲染 5 個道具槽位 -->
+      </div>
+    </div>
+  </section>
+
+  <!-- 主遊戲區：花園迷宮畫布 + 側邊/下方虛擬方向控制器 -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 py-3 sm:px-6 sm:py-4 flex flex-col lg:flex-row items-center justify-center gap-4">
+    
+    <!-- 迷宮畫布外框 -->
+    <div class="w-full max-w-[760px] aspect-[15/13] bg-[#2e6f40] p-2 sm:p-3 rounded-3xl shadow-2xl border-4 border-[#1e4d2b] relative">
+      <canvas id="maze-canvas"></canvas>
+      <!-- 畫布角落操作微提示 -->
+      <div class="absolute bottom-4 left-4 bg-slate-900/75 text-white text-[11px] sm:text-xs px-3 py-1 rounded-full pointer-events-none backdrop-blur-sm">
+        💡 可用鍵盤方向鍵 / WASD、點擊相鄰格子，或右側方向鈕移動
+      </div>
+    </div>
+
+    <!-- 右側 / 下方控制與圖例面板 -->
+    <aside class="w-full lg:w-64 flex flex-row lg:flex-col items-center justify-between lg:justify-center gap-3 bg-white/90 backdrop-blur-sm p-3.5 sm:p-4 rounded-3xl shadow-lg border-2 border-emerald-200">
+      
+      <!-- 迷宮圖例說明 -->
+      <div class="space-y-2 text-xs sm:text-sm font-bold text-slate-700 flex-1 lg:w-full">
+        <div class="text-emerald-800 font-black border-b border-emerald-100 pb-1">🗺️ 迷宮圖例</div>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-sky-500 text-white flex items-center justify-center text-xs shadow-sm">😊</span>
+          <span>平權探索者（你）</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-amber-100 border border-amber-400 flex items-center justify-center text-xs">✨</span>
+          <span>平權道具（點擊拾取）</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-rose-100 border border-rose-400 flex items-center justify-center text-xs">🚧</span>
+          <span>迷思路障（需對應道具）</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-emerald-100 border border-emerald-500 flex items-center justify-center text-xs">🏛️</span>
+          <span>平權終點大門</span>
+        </div>
+      </div>
+
+      <!-- 觸控 / 滑鼠虛擬方向鍵 (D-Pad) -->
+      <div class="flex flex-col items-center shrink-0">
+        <div class="text-[11px] font-black text-slate-400 mb-1 hidden lg:block">方向控制器</div>
+        <div class="grid grid-cols-3 gap-1.5 w-32 h-32 sm:w-36 sm:h-36">
+          <div></div>
+          <button type="button" data-dir="up" class="dpad-btn rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xl shadow-md flex items-center justify-center" aria-label="向上移動">▲</button>
+          <div></div>
+          <button type="button" data-dir="left" class="dpad-btn rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xl shadow-md flex items-center justify-center" aria-label="向左移動">◀</button>
+          <div class="rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-xs font-black text-emerald-700">SDG5</div>
+          <button type="button" data-dir="right" class="dpad-btn rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xl shadow-md flex items-center justify-center" aria-label="向右移動">▶</button>
+          <div></div>
+          <button type="button" data-dir="down" class="dpad-btn rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xl shadow-md flex items-center justify-center" aria-label="向下移動">▼</button>
+          <div></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 1. 開場遊戲說明彈窗 -->
+  <div id="intro-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="modal-animate bg-white w-full max-w-lg rounded-3xl shadow-2xl border-4 border-emerald-500 overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-500 px-6 py-4 text-white">
+        <span class="inline-block bg-white/20 px-3 py-0.5 rounded-full text-xs font-black tracking-wider mb-1">
+          SDGs 性別平權三部曲 • 最終章
+        </span>
+        <h2 class="text-xl sm:text-2xl font-black">第三關：破除刻板印象迷宮</h2>
+      </div>
+      <div class="p-6 space-y-4 text-slate-700">
+        <p class="text-sm sm:text-base leading-relaxed font-medium">
+          歡迎來到被「性別刻板印象迷霧」籠罩的花園迷宮！通往<strong class="text-emerald-700">「平權終點大門」</strong>的道路上，被 <strong class="text-rose-600">5 座迷思路障</strong> 擋住了。
+        </p>
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-2 text-xs sm:text-sm">
+          <div class="font-black text-amber-900 text-sm sm:text-base">🎯 過關任務三步驟：</div>
+          <p>1️⃣ <strong>探索迷宮分支</strong>：收集散落在花園角落的 <strong>5 項平權道具</strong>。</p>
+          <p>2️⃣ <strong>破除迷思路障</strong>：帶著對應道具走近路障，回答 1 題平權觀念題即可擊碎路障！</p>
+          <p>3️⃣ <strong>抵達終點大門</strong>：破除全部 5 座迷思後走進終點大門，領取「三部曲大滿貫榮譽證書」！</p>
+        </div>
+        <div class="pt-2 flex justify-center">
+          <button id="start-game-btn" type="button" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#FF3A21] hover:bg-red-600 text-white font-black text-base sm:text-lg shadow-lg transition transform hover:-translate-y-0.5 active:scale-95">
+            🚀 開始探索迷宮
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 路障阻擋提示彈窗（尚未取得對應道具時） -->
+  <div id="locked-barrier-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
+    <div class="modal-animate bg-white w-full max-w-md rounded-3xl shadow-2xl border-4 border-rose-400 p-6 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-3xl shadow-inner">
+        🚧
+      </div>
+      <div class="space-y-1">
+        <span class="px-3 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-black">迷思路障擋住去路！</span>
+        <h3 id="locked-barrier-quote" class="text-lg sm:text-xl font-black text-slate-800 pt-1 leading-snug">
+          「刻板印象文字」
+        </h3>
+      </div>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        這道性別刻板印象非常頑固！你需要先在迷宮中尋找並拾取：<br>
+        <span id="locked-required-item" class="inline-block mt-2 px-4 py-1.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-900 font-black text-base">
+          ✨ 道具名稱
+        </span>
+      </p>
+      <button id="close-locked-btn" type="button" class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm sm:text-base transition">
+        知道了，繼續尋找道具 🔍
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. 破除迷思確認問答彈窗（已持有對應道具時觸發） -->
+  <div id="bust-quiz-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="modal-animate bg-white w-full max-w-xl rounded-3xl shadow-2xl border-4 border-amber-400 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-gradient-to-r from-amber-500 to-[#FF3A21] px-5 py-4 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="bust-item-badge" class="bg-white text-[#FF3A21] font-black px-3 py-1 rounded-full text-xs sm:text-sm shadow-sm">
+            ✨ 使用道具
+          </span>
+          <span class="font-bold text-sm sm:text-base">破除迷思挑戰</span>
+        </div>
+        <button id="close-bust-btn" type="button" class="text-white/85 hover:text-white text-2xl font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4">
+        <!-- 當前要擊碎的迷思 -->
+        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3.5 text-center">
+          <div class="text-xs font-black text-rose-600 mb-1">🚧 目標迷思路障</div>
+          <p id="bust-barrier-quote" class="text-base sm:text-lg font-black text-rose-900">
+            「刻板印象內容」
+          </p>
+        </div>
+
+        <!-- 反思選擇題 -->
+        <div>
+          <p id="bust-question-text" class="text-sm sm:text-base font-bold text-slate-800 mb-3 leading-relaxed">
+            問題內容...
+          </p>
+          <div id="bust-options-container" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 答對解析與擊碎路障按鈕 -->
+        <div id="bust-feedback-box" class="hidden rounded-2xl p-4 border-2">
+          <div id="bust-feedback-title" class="font-black text-base sm:text-lg mb-1"></div>
+          <p id="bust-feedback-exp" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+          <div class="mt-3 flex justify-end">
+            <button id="shatter-confirm-btn" type="button" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm sm:text-base shadow-md transition active:scale-95">
+              💥 擊碎迷思並前進！
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 三部曲大滿貫通關與榮譽平權先鋒電子證書彈窗 -->
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+    <div class="modal-animate bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-4 border-amber-400 p-5 sm:p-7 text-center space-y-4 my-auto">
+      
+      <!-- 祝賀標題區 -->
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
+          <span>🏆 第一關 平權村莊</span>
+          <span>➔</span>
+          <span>🏝️ 第二關 探索島</span>
+          <span>➔</span>
+          <span>🧩 第三關 破除迷思迷宮</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-slate-800 pt-1">
+          恭喜全破！SDGs 性別平權三部曲大滿貫
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 font-medium">
+          你已成功收集全部 5 項平權道具並擊碎所有刻板印象迷思，成為真正的「榮譽平權先鋒」！
+        </p>
+      </div>
+
+      <!-- 姓名輸入框 -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-2xl p-3">
+        <label for="pioneer-name-input" class="text-xs sm:text-sm font-black text-amber-900 whitespace-nowrap">
+          ✍️ 輸入你的姓名印製榮譽證書：
+        </label>
+        <input
+          id="pioneer-name-input"
+          type="text"
+          maxlength="16"
+          placeholder="請輸入姓名（例如：林平權）"
+          class="w-full sm:w-64 px-3.5 py-2 rounded-xl border-2 border-amber-400 bg-white text-slate-800 font-bold text-center focus:outline-none focus:border-[#FF3A21]"
+        />
+      </div>
+
+      <!-- 榮譽平權先鋒電子獎章 / 證書預覽卡片 -->
+      <div class="relative bg-gradient-to-br from-[#fffbeb] via-white to-[#ecfdf5] border-8 border-double border-amber-500 rounded-2xl p-5 sm:p-7 shadow-xl text-center overflow-hidden">
+        <!-- 四角裝飾 -->
+        <div class="absolute top-3 left-3 w-7 h-7 border-t-4 border-l-4 border-[#FF3A21] rounded-tl-lg"></div>
+        <div class="absolute top-3 right-3 w-7 h-7 border-t-4 border-r-4 border-[#FF3A21] rounded-tr-lg"></div>
+        <div class="absolute bottom-3 left-3 w-7 h-7 border-b-4 border-l-4 border-[#FF3A21] rounded-bl-lg"></div>
+        <div class="absolute bottom-3 right-3 w-7 h-7 border-b-4 border-r-4 border-[#FF3A21] rounded-br-lg"></div>
+
+        <div class="inline-flex items-center gap-2 bg-[#FF3A21] text-white px-4 py-1 rounded-full text-xs font-black tracking-widest shadow-sm mb-2">
+          <span>SDG 5 GRAND SLAM</span>
+          <span>•</span>
+          <span>HONORARY PIONEER</span>
+        </div>
+
+        <h3 class="text-xl sm:text-3xl font-black text-slate-800 tracking-wider">
+          SDGs 性別平權榮譽先鋒電子證書
+        </h3>
+        <p class="text-[11px] sm:text-xs font-bold text-amber-700 tracking-widest mb-3">
+          CERTIFICATE OF GENDER EQUALITY PIONEER
+        </p>
+
+        <p class="text-xs sm:text-sm text-slate-600 font-bold">特此頒發予</p>
+        <div id="cert-pioneer-name" class="text-2xl sm:text-4xl font-black text-[#FF3A21] my-1.5 pb-1 border-b-2 border-amber-300 inline-block min-w-[200px]">
+          榮譽平權先鋒
+        </div>
+
+        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed max-w-lg mx-auto mt-2">
+          順利完成「SDGs 性別平權」全系列三道關卡（平權村莊、跨領域探索島、破除刻板印象迷宮），以行動與智慧打破性別框架，實踐聯合國永續發展目標 SDG 5 之核心價值！
+        </p>
+
+        <div class="mt-4 pt-3 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500 px-2">
+          <div>迷宮戰績：<span class="text-emerald-600 font-black">5 道具 / 5 迷思全破</span></div>
+          <div class="flex items-center gap-1.5 text-amber-700">
+            <span class="w-6 h-6 rounded-full bg-[#FF3A21] text-white inline-flex items-center justify-center text-xs">🏅</span>
+            <span>SDG 5 榮譽先鋒獎章</span>
+          </div>
+          <div>頒發日期：<span id="cert-issue-date">2026/11/30</span></div>
+        </div>
+      </div>
+
+      <!-- 底部操作按鈕列 -->
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <button id="download-pioneer-cert-btn" type="button" class="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm sm:text-base shadow-lg transition transform hover:-translate-y-0.5 active:scale-95 flex items-center gap-2">
+          <span>📥 下載 PNG 榮譽證書</span>
+        </button>
+        <button id="replay-level3-btn" type="button" class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm sm:text-base shadow transition">
+          🔄 再玩一次迷宮
+        </button>
+        <a href="index.html" class="px-5 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm sm:text-base transition">
+          🏠 回到第一關首頁
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隱藏的高畫質 PNG 證書繪圖畫布 -->
+  <canvas id="pioneer-cert-canvas" width="1200" height="850" class="hidden"></canvas>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. Web Audio API 輕量級音效合成器（免外部音效檔，支援靜音切換）
+     * ============================================================================
+     */
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playStep() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(180, this.ctx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.05);
+      }
+
+      playBump() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(75, this.ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.14);
+      }
+
+      playCollectItem() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const start = this.ctx.currentTime + idx * 0.07;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.12, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.25);
+        });
+      }
+
+      playShatterBarrier() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [392.0, 493.88, 587.33, 783.99];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          const start = this.ctx.currentTime + idx * 0.06;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.08, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.28);
+        });
+      }
+
+      playVictoryFanfare() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const melody = [
+          { f: 523.25, t: 0, d: 0.15 },
+          { f: 523.25, t: 0.16, d: 0.15 },
+          { f: 523.25, t: 0.32, d: 0.15 },
+          { f: 659.25, t: 0.48, d: 0.3 },
+          { f: 587.33, t: 0.8, d: 0.2 },
+          { f: 659.25, t: 1.02, d: 0.2 },
+          { f: 783.99, t: 1.24, d: 0.55 }
+        ];
+        melody.forEach(n => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const start = this.ctx.currentTime + n.t;
+          osc.frequency.setValueAtTime(n.f, start);
+          gain.gain.setValueAtTime(0.14, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + n.d);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + n.d);
+        });
+      }
+    }
+
+    const sfx = new SoundEffects();
+
+    /**
+     * ============================================================================
+     * 2. 五大平權道具與對應迷思路障資料定義
+     * ============================================================================
+     */
+    const challengesData = [
+      {
+        id: 1,
+        itemName: "多元職業證",
+        itemIcon: "🪪",
+        itemDesc: "象徵每個人都能依興趣與專業選擇職業，不受性別限制！",
+        barrierQuote: "「男生不能當護理師，女生不適合當工程師」",
+        question: "面對「護理師只適合女生、工程師只適合男生」的職業刻板印象，哪一種觀念最符合 SDG 5 性別平權？",
+        options: [
+          "職業能力取決於個人的專業訓練與熱情，與生理性別無關",
+          "醫院應該只錄取女性護理師，科技業只錄取男性工程師",
+          "男性當護理師會被笑，所以還是換工作比較好"
+        ],
+        correctIndex: 0,
+        explanation: "專業不分性別！無論是細心照護病患的男性護理師，或是設計頂尖系統的女性工程師，每個人都應享有自由選擇職業的權利。"
+      },
+      {
+        id: 2,
+        itemName: "同工同酬天平",
+        itemIcon: "⚖️",
+        itemDesc: "象徵職場上相同工作價值與績效，應獲得完全平等的薪資報酬！",
+        barrierQuote: "「男性應該賺比較多，女性薪水低一點沒關係」",
+        question: "在職場薪資制度上，「同工同酬天平」所代表的核心平權原則是什麼？",
+        options: [
+          "因為男性傳統上要養家，所以起薪應該比女性高",
+          "相同職位、相同工作價值與績效表現的員工，不應因性別而有薪資差距",
+          "女性未來可能會請育嬰假，所以公司先扣減部分薪水是合理的"
+        ],
+        correctIndex: 1,
+        explanation: "同工同酬是基本勞動人權！薪資高低應該依據工作內容、責任與能力績效來衡量，而不是用性別或家庭角色預設標準。"
+      },
+      {
+        id: 3,
+        itemName: "家務共擔圍裙",
+        itemIcon: "🎽",
+        itemDesc: "象徵家事與育兒是全家人共同的甜蜜責任，而非單一性別的義務！",
+        barrierQuote: "「男主外、女主內，帶小孩是媽媽一個人的責任」",
+        question: "關於現代家庭中的家務勞動與照顧分工，下列哪一項做法最能落實性別平權？",
+        options: [
+          "家事全部交給媽媽處理，爸爸只要負責賺錢就好",
+          "只有母親節那天全家才需要幫忙做家事",
+          "家庭成員共同協商分擔家務與育兒責任，爸爸媽媽都能申請育嬰假"
+        ],
+        correctIndex: 2,
+        explanation: "家庭是所有成員共同建立的！共同分擔無酬照護與家務（SDG 5.4），能讓每位家人都有機會追求自我成長並享受親密家庭關係。"
+      },
+      {
+        id: 4,
+        itemName: "情緒自由徽章",
+        itemIcon: "💖",
+        itemDesc: "象徵每個人都有表達喜怒哀樂與展現多元氣質的自由！",
+        barrierQuote: "「男兒有淚不輕彈，女生愛哭才正常」",
+        question: "當男同學難過流淚，或女同學展現果斷勇敢的性格時，我們應該抱持什麼態度？",
+        options: [
+          "嘲笑男同學「太娘了、不像個男生」",
+          "尊重每個人都有感受與表達情緒的權利，接納多元性別氣質",
+          "要求女同學講話要小聲溫柔一點，不要太強勢"
+        ],
+        correctIndex: 1,
+        explanation: "哭泣、溫柔、勇敢、果斷都是人類自然的情感與特質，沒有性別專屬標籤！接納真實的自己與他人，能減少許多心理壓力與校園霸凌。"
+      },
+      {
+        id: 5,
+        itemName: "領導力皇冠",
+        itemIcon: "👑",
+        itemDesc: "象徵女性與多元性別在政治、企業與公共決策中享有平等的領導機會！",
+        barrierQuote: "「女性太感性，不適合擔任公司主管或國家領袖」",
+        question: "為什麼 SDG 5 特別強調要確保女性在政治、經濟與公共決策中的平等領導機會？",
+        options: [
+          "多元性別的領導視角能讓政策與企業決策更全面、更貼近不同族群的需求",
+          "只是為了讓國際評比數字好看而已",
+          "因為女性比男性更喜歡開會管人"
+        ],
+        correctIndex: 0,
+        explanation: "領導能力來自溝通、遠見與同理心，與性別無關！當決策層納入多元性別代表，社會制度與創新發展往往能更加公平與完善。"
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 3. 迷宮地圖設計 (15 欄 x 13 列)
+     *    1 = 綠籬牆壁 (Wall)
+     *    0 = 石板小徑 (Path)
+     *    2 = 起點 (Start: col=1, row=1)
+     *    3 = 平權終點大門 (Finish Gate: col=13, row=11)
+     *
+     *    路線設計驗證：
+     *    - 玩家從 (1,1) 出發，無需先通過任何路障，即可自由探索迷宮各分支，
+     *      收集全部 5 項平權道具（也可邊收集邊破除路障）。
+     *    - 通往終點 (13,11) 的主幹道依序設有 5 道迷思路障（ID 1 -> 2 -> 3 -> 4 -> 5），
+     *      確保玩家必須破除全部 5 道迷思才能抵達終點大門！
+     * ============================================================================
+     */
+    const MAZE_COLS = 15;
+    const MAZE_ROWS = 13;
+
+    const initialMazeGrid = [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+      [1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+      [1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1],
+      [1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      [1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1],
+      [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+      [1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1],
+      [1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      [1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1],
+      [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ];
+
+    // 5 項道具在地圖上的座標（皆位於不需要經過任何路障即可到達的探索分支中）
+    const itemPlacements = [
+      { challengeId: 1, col: 13, row: 1 },  // 右上角花園涼亭（多元職業證）
+      { challengeId: 2, col: 6,  row: 1 },  // 中上方花圃盡頭（同工同酬天平）
+      { challengeId: 3, col: 1,  row: 7 },  // 左側中段小徑（家務共擔圍裙）
+      { challengeId: 4, col: 1,  row: 11 }, // 左下角秘密花園（情緒自由徽章）
+      { challengeId: 5, col: 13, row: 5 }   // 右側中段花壇（領導力皇冠）
+    ];
+
+    // 5 道迷思路障在地圖上的座標（依序把關通往終點 (13,11) 的必經之路）
+    const barrierPlacements = [
+      { challengeId: 1, col: 6,  row: 5 },  // 路障 1：通往中下區的第一道關卡
+      { challengeId: 2, col: 6,  row: 9 },  // 路障 2：通往南側走廊的第二道關卡
+      { challengeId: 3, col: 8,  row: 11 }, // 路障 3：通往東側中路的第三道關卡
+      { challengeId: 4, col: 10, row: 9 },  // 路障 4：通往東南內庭的第四道關卡
+      { challengeId: 5, col: 12, row: 11 }  // 路障 5：守護終點大門 (13,11) 的最後一道關卡
+    ];
+
+    /**
+     * ============================================================================
+     * 4. 遊戲狀態管理
+     * ============================================================================
+     */
+    const gameState = {
+      player: { col: 1, row: 1, renderX: 1, renderY: 1, facing: 'right' },
+      collectedItems: new Set(), // 存放已拾取的 challengeId (1..5)
+      bustedBarriers: new Set(), // 存放已破除的 challengeId (1..5)
+      activeChallengeId: null,
+      isModalOpen: true, // 開場先顯示說明彈窗
+      particles: [],     // 慶祝與擊碎特效粒子
+      confetti: []       // 通關彩帶
+    };
+
+    // DOM 元素參考
+    const canvas = document.getElementById('maze-canvas');
+    const ctx = canvas.getContext('2d');
+    const hudItemsCount = document.getElementById('hud-items-count');
+    const hudBustedCount = document.getElementById('hud-busted-count');
+    const inventoryBar = document.getElementById('inventory-bar');
+
+    const introModal = document.getElementById('intro-modal');
+    const lockedModal = document.getElementById('locked-barrier-modal');
+    const bustModal = document.getElementById('bust-quiz-modal');
+    const victoryModal = document.getElementById('victory-modal');
+
+    /**
+     * ============================================================================
+     * 5. 渲染背包欄與 HUD 狀態
+     * ============================================================================
+     */
+    function renderInventory() {
+      hudItemsCount.textContent = gameState.collectedItems.size;
+      hudBustedCount.textContent = gameState.bustedBarriers.size;
+
+      inventoryBar.innerHTML = '';
+      challengesData.forEach(item => {
+        const isCollected = gameState.collectedItems.has(item.id);
+        const isBusted = gameState.bustedBarriers.has(item.id);
+
+        const slot = document.createElement('button');
+        slot.type = 'button';
+
+        let slotClass = 'flex flex-col items-center justify-center p-2 rounded-xl border-2 transition text-center relative ';
+        if (isBusted) {
+          slotClass += 'bg-emerald-50 border-emerald-400 text-emerald-900 shadow-sm';
+        } else if (isCollected) {
+          slotClass += 'bg-amber-50 border-amber-400 text-amber-900 shadow-md ring-2 ring-amber-200';
+        } else {
+          slotClass += 'bg-slate-100/80 border-slate-200 text-slate-400 opacity-75';
+        }
+
+        slot.className = slotClass;
+        slot.innerHTML = `
+          <span class="text-xl sm:text-2xl leading-none mb-1 ${isCollected ? '' : 'grayscale opacity-50'}">
+            ${item.itemIcon}
+          </span>
+          <span class="text-[11px] sm:text-xs font-black leading-tight line-clamp-1">
+            ${isCollected ? item.itemName : '未尋獲'}
+          </span>
+          <span class="mt-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+            isBusted
+              ? 'bg-emerald-500 text-white'
+              : isCollected
+                ? 'bg-amber-400 text-amber-950'
+                : 'bg-slate-200 text-slate-500'
+          }">
+            ${isBusted ? '已破除' : isCollected ? '可使用' : `線索 #${item.id}`}
+          </span>
+        `;
+
+        slot.addEventListener('click', () => {
+          if (isBusted) {
+            showToast(`✅ 已使用「${item.itemName}」成功破除：${item.barrierQuote}`);
+          } else if (isCollected) {
+            showToast(`✨ 已持有「${item.itemName}」！去尋找並破除 ${item.barrierQuote}`);
+          } else {
+            showToast(`🔍 尚未找到第 ${item.id} 項平權道具，繼續探索迷宮角落吧！`);
+          }
+        });
+
+        inventoryBar.appendChild(slot);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 6. 玩家移動與碰撞互動邏輯
+     * ============================================================================
+     */
+    function tryMovePlayer(dCol, dRow) {
+      if (gameState.isModalOpen) return;
+
+      if (dCol > 0) gameState.player.facing = 'right';
+      if (dCol < 0) gameState.player.facing = 'left';
+
+      const targetCol = gameState.player.col + dCol;
+      const targetRow = gameState.player.row + dRow;
+
+      // 邊界檢查
+      if (targetCol < 0 || targetCol >= MAZE_COLS || targetRow < 0 || targetRow >= MAZE_ROWS) {
+        return;
+      }
+
+      // 牆壁檢查
+      const tileType = initialMazeGrid[targetRow][targetCol];
+      if (tileType === 1) {
+        sfx.playBump();
+        return;
+      }
+
+      // 檢查目標格是否有尚未破除的「迷思路障」
+      const barrier = barrierPlacements.find(
+        b => b.col === targetCol && b.row === targetRow && !gameState.bustedBarriers.has(b.challengeId)
+      );
+
+      if (barrier) {
+        handleBarrierEncounter(barrier.challengeId);
+        return;
+      }
+
+      // 合法移動至目標格
+      gameState.player.col = targetCol;
+      gameState.player.row = targetRow;
+      sfx.playStep();
+
+      // 檢查是否踩到「平權道具」
+      const itemSpot = itemPlacements.find(
+        i => i.col === targetCol && i.row === targetRow && !gameState.collectedItems.has(i.challengeId)
+      );
+      if (itemSpot) {
+        collectItem(itemSpot.challengeId, targetCol, targetRow);
+      }
+
+      // 檢查是否抵達「平權終點大門」 (tileType === 3)
+      if (tileType === 3) {
+        if (gameState.bustedBarriers.size === 5) {
+          triggerGrandVictory();
+        } else {
+          showToast(`🏛️ 還剩下 ${5 - gameState.bustedBarriers.size} 道迷思路障尚未破除喔！`);
+        }
+      }
+    }
+
+    /**
+     * 拾取平權道具
+     */
+    function collectItem(challengeId, col, row) {
+      gameState.collectedItems.add(challengeId);
+      sfx.playCollectItem();
+      spawnBurstParticles(col + 0.5, row + 0.5, '#facc15', 22);
+      renderInventory();
+
+      const info = challengesData.find(c => c.id === challengeId);
+      showToast(`🎉 獲得平權道具【${info.itemIcon} ${info.itemName}】！可破除對應的迷思路障了！`, 3400);
+    }
+
+    /**
+     * 遇到迷思路障時的處理（有道具 -> 開啟破除問答；無道具 -> 提示尋找道具）
+     */
+    function handleBarrierEncounter(challengeId) {
+      const info = challengesData.find(c => c.id === challengeId);
+      if (!info) return;
+
+      gameState.activeChallengeId = challengeId;
+      gameState.isModalOpen = true;
+
+      if (!gameState.collectedItems.has(challengeId)) {
+        // 尚未收集對應道具
+        sfx.playBump();
+        document.getElementById('locked-barrier-quote').textContent = info.barrierQuote;
+        document.getElementById('locked-required-item').textContent = `${info.itemIcon} ${info.itemName}`;
+        lockedModal.classList.remove('hidden');
+        lockedModal.classList.add('flex');
+      } else {
+        // 已持有對應道具，開啟破除迷思確認問答
+        openBustQuizModal(info);
+      }
+    }
+
+    /**
+     * 開啟破除迷思問答彈窗
+     */
+    function openBustQuizModal(info) {
+      document.getElementById('bust-item-badge').textContent = `${info.itemIcon} 使用「${info.itemName}」`;
+      document.getElementById('bust-barrier-quote').textContent = info.barrierQuote;
+      document.getElementById('bust-question-text').textContent = info.question;
+
+      const optionsContainer = document.getElementById('bust-options-container');
+      const feedbackBox = document.getElementById('bust-feedback-box');
+      optionsContainer.innerHTML = '';
+      feedbackBox.classList.add('hidden');
+
+      const labels = ['A', 'B', 'C'];
+      info.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-400 flex items-center gap-3 font-bold text-slate-700 text-sm sm:text-base transition';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-xs font-black text-slate-600 shrink-0">
+            ${labels[idx]}
+          </span>
+          <span class="leading-snug">${optText}</span>
+        `;
+        btn.addEventListener('click', () => handleBustAnswer(info, idx, btn));
+        optionsContainer.appendChild(btn);
+      });
+
+      bustModal.classList.remove('hidden');
+      bustModal.classList.add('flex');
+    }
+
+    /**
+     * 驗證破除迷思問答選項
+     */
+    function handleBustAnswer(info, selectedIdx, clickedBtn) {
+      const feedbackBox = document.getElementById('bust-feedback-box');
+      const feedbackTitle = document.getElementById('bust-feedback-title');
+      const feedbackExp = document.getElementById('bust-feedback-exp');
+      const allBtns = document.getElementById('bust-options-container').querySelectorAll('button');
+
+      if (selectedIdx === info.correctIndex) {
+        // 答對：鎖定按鈕並顯示擊碎確認
+        allBtns.forEach((b, i) => {
+          b.disabled = true;
+          b.classList.remove('hover:bg-amber-50', 'hover:border-amber-400');
+          if (i === info.correctIndex) {
+            b.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+            b.querySelector('span').classList.add('bg-emerald-500', 'text-white', 'border-emerald-500');
+          } else {
+            b.classList.add('opacity-50');
+          }
+        });
+
+        feedbackBox.classList.remove('hidden', 'bg-rose-50', 'border-rose-300');
+        feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300');
+        feedbackTitle.innerHTML = `<span class="text-emerald-600">🎉 觀念正確！「${info.itemName}」發揮力量了！</span>`;
+        feedbackExp.textContent = info.explanation;
+      } else {
+        // 答錯：提示再想一下，讓玩家可重新選擇正確觀念以破除路障
+        sfx.playBump();
+        clickedBtn.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-900');
+        feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300');
+        feedbackBox.classList.add('bg-rose-50', 'border-rose-300');
+        feedbackTitle.innerHTML = `<span class="text-rose-600">💡 再想一想！這個說法還是帶有刻板印象喔，請再選一次！</span>`;
+        feedbackExp.textContent = `提示：回想看看「${info.itemName}」所代表的平等精神！`;
+      }
+    }
+
+    /**
+     * 確認擊碎迷思路障並將玩家推進至該格
+     */
+    function confirmShatterBarrier() {
+      const cid = gameState.activeChallengeId;
+      if (!cid) return;
+
+      gameState.bustedBarriers.add(cid);
+      const barrierPos = barrierPlacements.find(b => b.challengeId === cid);
+
+      bustModal.classList.add('hidden');
+      bustModal.classList.remove('flex');
+      gameState.isModalOpen = false;
+      gameState.activeChallengeId = null;
+
+      sfx.playShatterBarrier();
+      if (barrierPos) {
+        spawnBurstParticles(barrierPos.col + 0.5, barrierPos.row + 0.5, '#fb7185', 28);
+        spawnBurstParticles(barrierPos.col + 0.5, barrierPos.row + 0.5, '#34d399', 20);
+        // 自動向前踏入已破除的路障格
+        gameState.player.col = barrierPos.col;
+        gameState.player.row = barrierPos.row;
+      }
+
+      renderInventory();
+      showToast(`💥 成功破除迷思！（進度：${gameState.bustedBarriers.size} / 5）`, 2600);
+    }
+
+    /**
+     * 觸發全破通關大滿貫畫面
+     */
+    function triggerGrandVictory() {
+      gameState.isModalOpen = true;
+      sfx.playVictoryFanfare();
+      spawnConfetti();
+
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}/${String(today.getMonth() + 1).padStart(2, '0')}/${String(today.getDate()).padStart(2, '0')}`;
+      document.getElementById('cert-issue-date').textContent = dateStr;
+
+      setTimeout(() => {
+        victoryModal.classList.remove('hidden');
+        victoryModal.classList.add('flex');
+      }, 450);
+    }
+
+    /**
+     * ============================================================================
+     * 7. 粒子特效與 HTML5 Canvas 迷宮地圖繪製引擎
+     * ============================================================================
+     */
+    function spawnBurstParticles(gridX, gridY, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 1.5 + Math.random() * 3.5;
+        gameState.particles.push({
+          x: gridX,
+          y: gridY,
+          vx: Math.cos(angle) * speed * 0.04,
+          vy: Math.sin(angle) * speed * 0.04,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    function spawnConfetti() {
+      const colors = ['#FF3A21', '#facc15', '#10b981', '#38bdf8', '#f472b6'];
+      for (let i = 0; i < 90; i++) {
+        gameState.confetti.push({
+          x: Math.random() * MAZE_COLS,
+          y: -Math.random() * 4,
+          vx: (Math.random() - 0.5) * 0.05,
+          vy: 0.04 + Math.random() * 0.06,
+          size: 5 + Math.random() * 6,
+          color: colors[i % colors.length],
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+    }
+
+    function drawMazeScene(timestamp) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const tileW = w / MAZE_COLS;
+      const tileH = h / MAZE_ROWS;
+      const timeSec = timestamp * 0.001;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. 繪製石板小徑與翠綠灌木牆壁
+      for (let r = 0; r < MAZE_ROWS; r++) {
+        for (let c = 0; c < MAZE_COLS; c++) {
+          const x = c * tileW;
+          const y = r * tileH;
+          const cell = initialMazeGrid[r][c];
+
+          if (cell === 1) {
+            // 灌木綠籬牆壁
+            ctx.fillStyle = '#2d6a4f';
+            ctx.fillRect(x, y, tileW + 0.5, tileH + 0.5);
+
+            // 灌木頂部立體圓弧與葉片高光
+            ctx.fillStyle = '#40916c';
+            ctx.beginPath();
+            ctx.roundRect(x + tileW * 0.06, y + tileH * 0.05, tileW * 0.88, tileH * 0.82, tileW * 0.22);
+            ctx.fill();
+
+            ctx.fillStyle = '#52b788';
+            ctx.beginPath();
+            ctx.arc(x + tileW * 0.35, y + tileH * 0.32, tileW * 0.14, 0, Math.PI * 2);
+            ctx.arc(x + tileW * 0.65, y + tileH * 0.36, tileW * 0.11, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 偶爾在灌木上點綴小紅花或小黃花
+            if ((r * 7 + c * 13) % 5 === 0) {
+              ctx.fillStyle = (r + c) % 2 === 0 ? '#fb7185' : '#facc15';
+              ctx.beginPath();
+              ctx.arc(x + tileW * 0.5, y + tileH * 0.52, tileW * 0.08, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            // 溫暖陽光石板路
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#fef3c7' : '#fde68a';
+            ctx.fillRect(x, y, tileW + 0.5, tileH + 0.5);
+
+            // 細緻石板圓角框線
+            ctx.strokeStyle = 'rgba(217, 119, 6, 0.16)';
+            ctx.lineWidth = Math.max(1, tileW * 0.03);
+            ctx.strokeRect(x + 2, y + 2, tileW - 4, tileH - 4);
+          }
+        }
+      }
+
+      // 2. 繪製起點標記 (1, 1)
+      {
+        const sx = 1 * tileW + tileW / 2;
+        const sy = 1 * tileH + tileH / 2;
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.22)';
+        ctx.beginPath();
+        ctx.arc(sx, sy, tileW * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0369a1';
+        ctx.font = `900 ${Math.round(tileW * 0.22)}px "Noto Sans TC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('起點', sx, sy + tileH * 0.32);
+      }
+
+      // 3. 繪製「平權終點大門」 (13, 11)
+      {
+        const gx = 13 * tileW;
+        const gy = 11 * tileH;
+        const allCleared = gameState.bustedBarriers.size === 5;
+        const pulse = 1 + Math.sin(timeSec * 4) * 0.06;
+
+        // 終點底座光圈
+        ctx.fillStyle = allCleared ? 'rgba(16, 185, 129, 0.35)' : 'rgba(148, 163, 184, 0.28)';
+        ctx.beginPath();
+        ctx.arc(gx + tileW / 2, gy + tileH / 2, tileW * 0.44 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 拱門柱子與橫樑
+        ctx.fillStyle = allCleared ? '#059669' : '#64748b';
+        ctx.fillRect(gx + tileW * 0.16, gy + tileH * 0.25, tileW * 0.16, tileH * 0.62);
+        ctx.fillRect(gx + tileW * 0.68, gy + tileH * 0.25, tileW * 0.16, tileH * 0.62);
+        ctx.beginPath();
+        ctx.roundRect(gx + tileW * 0.1, gy + tileH * 0.12, tileW * 0.8, tileH * 0.22, 6);
+        ctx.fill();
+
+        // 終點圖示與標籤
+        ctx.font = `${Math.round(tileW * 0.38)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(allCleared ? '🏆' : '🏛️', gx + tileW / 2, gy + tileH * 0.56);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(tileW * 0.18)}px "Noto Sans TC", sans-serif`;
+        ctx.fillText('終點', gx + tileW / 2, gy + tileH * 0.23);
+      }
+
+      // 4. 繪製尚未拾取的 5 項「平權道具」
+      itemPlacements.forEach(spot => {
+        if (gameState.collectedItems.has(spot.challengeId)) return;
+        const info = challengesData.find(c => c.id === spot.challengeId);
+        const cx = spot.col * tileW + tileW / 2;
+        const cy = spot.row * tileH + tileH / 2;
+        const floatY = Math.sin(timeSec * 3.5 + spot.challengeId) * (tileH * 0.08);
+        const glowRadius = tileW * (0.36 + Math.sin(timeSec * 4) * 0.05);
+
+        // 金色光暈
+        const grad = ctx.createRadialGradient(cx, cy + floatY, 2, cx, cy + floatY, glowRadius);
+        grad.addColorStop(0, 'rgba(250, 204, 21, 0.9)');
+        grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy + floatY, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 道具圓形徽章底板
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = Math.max(2, tileW * 0.04);
+        ctx.beginPath();
+        ctx.arc(cx, cy + floatY, tileW * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 道具 Emoji 圖示
+        ctx.font = `${Math.round(tileW * 0.34)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(info.itemIcon, cx, cy + floatY + 1);
+      });
+
+      // 5. 繪製尚未破除的 5 道「迷思路障」
+      barrierPlacements.forEach(b => {
+        if (gameState.bustedBarriers.has(b.challengeId)) return;
+        const hasKey = gameState.collectedItems.has(b.challengeId);
+        const bx = b.col * tileW;
+        const by = b.row * tileH;
+
+        // 迷霧警告底色
+        ctx.fillStyle = hasKey ? 'rgba(245, 158, 11, 0.28)' : 'rgba(225, 29, 72, 0.28)';
+        ctx.fillRect(bx + 2, by + 2, tileW - 4, tileH - 4);
+
+        // 紅白工程拒馬橫條
+        ctx.fillStyle = hasKey ? '#f59e0b' : '#e11d48';
+        ctx.beginPath();
+        ctx.roundRect(bx + tileW * 0.1, by + tileH * 0.26, tileW * 0.8, tileH * 0.48, 8);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, tileW * 0.04);
+        ctx.stroke();
+
+        // 路障編號與狀態提示
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(tileW * 0.22)}px "Noto Sans TC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hasKey ? `可破除#${b.challengeId}` : `迷思#${b.challengeId}`, bx + tileW / 2, by + tileH / 2);
+      });
+
+      // 6. 平滑插值更新並繪製玩家角色
+      gameState.player.renderX += (gameState.player.col - gameState.player.renderX) * 0.28;
+      gameState.player.renderY += (gameState.player.row - gameState.player.renderY) * 0.28;
+
+      const px = gameState.player.renderX * tileW + tileW / 2;
+      const py = gameState.player.renderY * tileH + tileH / 2;
+      const bob = Math.abs(Math.sin(timeSec * 6)) * (tileH * 0.04);
+
+      // 角色腳底陰影
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(px, py + tileH * 0.34, tileW * 0.26, tileH * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 角色披風 / 身體 (SDG 5 活力橘紅)
+      ctx.fillStyle = '#FF3A21';
+      ctx.beginPath();
+      ctx.arc(px, py + tileH * 0.12 - bob, tileW * 0.24, Math.PI, 0);
+      ctx.lineTo(px + tileW * 0.26, py + tileH * 0.32 - bob);
+      ctx.lineTo(px - tileW * 0.26, py + tileH * 0.32 - bob);
+      ctx.closePath();
+      ctx.fill();
+
+      // 角色頭部
+      ctx.fillStyle = '#fde68a';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = Math.max(2, tileW * 0.035);
+      ctx.beginPath();
+      ctx.arc(px, py - tileH * 0.08 - bob, tileW * 0.23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 探索者遮陽帽頂
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.arc(px, py - tileH * 0.14 - bob, tileW * 0.22, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(px - tileW * 0.28, py - tileH * 0.16 - bob, tileW * 0.56, tileH * 0.06);
+
+      // 眼睛與微笑
+      const eyeOffset = gameState.player.facing === 'right' ? tileW * 0.04 : -tileW * 0.04;
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(px - tileW * 0.07 + eyeOffset, py - tileH * 0.06 - bob, tileW * 0.03, 0, Math.PI * 2);
+      ctx.arc(px + tileW * 0.07 + eyeOffset, py - tileH * 0.06 - bob, tileW * 0.03, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = Math.max(1.5, tileW * 0.025);
+      ctx.beginPath();
+      ctx.arc(px + eyeOffset, py - tileH * 0.02 - bob, tileW * 0.07, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      // 7. 繪製拾取 / 擊碎爆發粒子特效
+      for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const p = gameState.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.03;
+        if (p.life <= 0) {
+          gameState.particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x * tileW, p.y * tileH, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // 8. 繪製通關慶祝彩帶
+      gameState.confetti.forEach(cf => {
+        cf.x += cf.vx;
+        cf.y += cf.vy;
+        cf.rot += 0.08;
+        if (cf.y > MAZE_ROWS) cf.y = -0.5;
+        ctx.save();
+        ctx.translate(cf.x * tileW, cf.y * tileH);
+        ctx.rotate(cf.rot);
+        ctx.fillStyle = cf.color;
+        ctx.fillRect(-cf.size / 2, -cf.size / 2, cf.size, cf.size * 0.6);
+        ctx.restore();
+      });
+
+      requestAnimationFrame(drawMazeScene);
+    }
+
+    /**
+     * ============================================================================
+     * 8. 榮譽平權先鋒電子證書 PNG 繪製與下載
+     * ============================================================================
+     */
+    const pioneerNameInput = document.getElementById('pioneer-name-input');
+    const certPioneerName = document.getElementById('cert-pioneer-name');
+    pioneerNameInput.addEventListener('input', e => {
+      certPioneerName.textContent = e.target.value.trim() || '榮譽平權先鋒';
+    });
+
+    function downloadPioneerCertificate() {
+      const certCanvas = document.getElementById('pioneer-cert-canvas');
+      const cctx = certCanvas.getContext('2d');
+      const playerName = pioneerNameInput.value.trim() || '榮譽平權先鋒';
+      const dateText = document.getElementById('cert-issue-date').textContent;
+
+      // 背景漸層
+      const grad = cctx.createLinearGradient(0, 0, 1200, 850);
+      grad.addColorStop(0, '#fffbeb');
+      grad.addColorStop(0.5, '#ffffff');
+      grad.addColorStop(1, '#ecfdf5');
+      cctx.fillStyle = grad;
+      cctx.fillRect(0, 0, 1200, 850);
+
+      // 外層金色雙框
+      cctx.strokeStyle = '#f59e0b';
+      cctx.lineWidth = 14;
+      cctx.strokeRect(36, 36, 1128, 778);
+
+      cctx.strokeStyle = '#fbbf24';
+      cctx.lineWidth = 4;
+      cctx.strokeRect(56, 56, 1088, 738);
+
+      // 四角紅色裝飾
+      cctx.strokeStyle = '#FF3A21';
+      cctx.lineWidth = 8;
+      cctx.beginPath(); cctx.moveTo(76, 126); cctx.lineTo(76, 76); cctx.lineTo(126, 76); cctx.stroke();
+      cctx.beginPath(); cctx.moveTo(1074, 76); cctx.lineTo(1124, 76); cctx.lineTo(1124, 126); cctx.stroke();
+      cctx.beginPath(); cctx.moveTo(76, 724); cctx.lineTo(76, 774); cctx.lineTo(126, 774); cctx.stroke();
+      cctx.beginPath(); cctx.moveTo(1074, 774); cctx.lineTo(1124, 774); cctx.lineTo(1124, 724); cctx.stroke();
+
+      // 頂部徽章
+      cctx.fillStyle = '#FF3A21';
+      cctx.beginPath();
+      cctx.roundRect(390, 105, 420, 44, 22);
+      cctx.fill();
+
+      cctx.fillStyle = '#ffffff';
+      cctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+      cctx.textAlign = 'center';
+      cctx.fillText('SDG 5 GRAND SLAM  •  HONORARY PIONEER', 600, 134);
+
+      // 主標題與英文副標
+      cctx.fillStyle = '#1e293b';
+      cctx.font = '900 48px "Noto Sans TC", sans-serif';
+      cctx.fillText('SDGs 性別平權榮譽先鋒電子證書', 600, 218);
+
+      cctx.fillStyle = '#b45309';
+      cctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+      cctx.fillText('CERTIFICATE OF GENDER EQUALITY PIONEER', 600, 258);
+
+      cctx.fillStyle = '#475569';
+      cctx.font = 'bold 24px "Noto Sans TC", sans-serif';
+      cctx.fillText('特 此 頒 發 予', 600, 326);
+
+      // 玩家姓名
+      cctx.fillStyle = '#FF3A21';
+      cctx.font = '900 62px "Noto Sans TC", sans-serif';
+      cctx.fillText(playerName, 600, 406);
+
+      cctx.strokeStyle = '#fcd34d';
+      cctx.lineWidth = 4;
+      cctx.beginPath();
+      cctx.moveTo(350, 426);
+      cctx.lineTo(850, 426);
+      cctx.stroke();
+
+      // 內文
+      cctx.fillStyle = '#334155';
+      cctx.font = '500 23px "Noto Sans TC", sans-serif';
+      cctx.fillText('順利完成「SDGs 性別平權」全系列三道關卡（平權村莊、跨領域探索島、破除刻板印象迷宮），', 600, 495);
+      cctx.fillText('以行動與智慧打破性別框架，收集 5 項平權道具並擊碎所有刻板印象迷思，', 600, 538);
+      cctx.fillText('實踐聯合國永續發展目標 SDG 5 之核心價值！', 600, 581);
+
+      // 分隔線
+      cctx.strokeStyle = '#fde68a';
+      cctx.lineWidth = 2;
+      cctx.beginPath();
+      cctx.moveTo(120, 648);
+      cctx.lineTo(1080, 648);
+      cctx.stroke();
+
+      // 底部左側：戰績
+      cctx.textAlign = 'left';
+      cctx.fillStyle = '#059669';
+      cctx.font = '900 22px "Noto Sans TC", sans-serif';
+      cctx.fillText('迷宮戰績：5 道具 / 5 迷思全破', 130, 712);
+
+      // 底部中央：榮譽獎章
+      cctx.beginPath();
+      cctx.arc(600, 705, 38, 0, Math.PI * 2);
+      cctx.fillStyle = '#FF3A21';
+      cctx.fill();
+      cctx.strokeStyle = '#f59e0b';
+      cctx.lineWidth = 4;
+      cctx.stroke();
+
+      cctx.textAlign = 'center';
+      cctx.fillStyle = '#ffffff';
+      cctx.font = '900 16px "Noto Sans TC", sans-serif';
+      cctx.fillText('SDG 5', 600, 700);
+      cctx.fillText('榮譽先鋒', 600, 722);
+
+      // 底部右側：日期
+      cctx.textAlign = 'right';
+      cctx.fillStyle = '#475569';
+      cctx.font = 'bold 22px "Noto Sans TC", sans-serif';
+      cctx.fillText(`頒發日期：${dateText}`, 1070, 712);
+
+      try {
+        const dataUrl = certCanvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = `SDG5_性別平權榮譽先鋒證書_${playerName}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('🎉 榮譽平權先鋒證書 PNG 已開始下載！');
+      } catch (err) {
+        showToast('無法自動下載，請直接使用螢幕截圖保存證書喔！');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 9. 輕量級訊息提示與輸入事件監聽（鍵盤 + 觸控方向鈕 + 點擊相鄰格子）
+     * ============================================================================
+     */
+    function showToast(msg, duration = 2400) {
+      let toast = document.getElementById('maze-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'maze-toast';
+        toast.className = 'fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold shadow-xl transition-opacity duration-300 pointer-events-none text-center max-w-[92vw]';
+        document.body.appendChild(toast);
+      }
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => {
+        toast.style.opacity = '0';
+      }, duration);
+    }
+
+    // 鍵盤方向鍵與 WASD 控制
+    window.addEventListener('keydown', e => {
+      if (gameState.isModalOpen) return;
+      const key = e.key.toLowerCase();
+      if (key === 'arrowup' || key === 'w') {
+        e.preventDefault();
+        tryMovePlayer(0, -1);
+      } else if (key === 'arrowdown' || key === 's') {
+        e.preventDefault();
+        tryMovePlayer(0, 1);
+      } else if (key === 'arrowleft' || key === 'a') {
+        e.preventDefault();
+        tryMovePlayer(-1, 0);
+      } else if (key === 'arrowright' || key === 'd') {
+        e.preventDefault();
+        tryMovePlayer(1, 0);
+      }
+    });
+
+    // 虛擬方向按鈕控制
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dir = btn.dataset.dir;
+        if (dir === 'up') tryMovePlayer(0, -1);
+        if (dir === 'down') tryMovePlayer(0, 1);
+        if (dir === 'left') tryMovePlayer(-1, 0);
+        if (dir === 'right') tryMovePlayer(1, 0);
+      });
+    });
+
+    // 點擊迷宮畫布相鄰格子移動
+    canvas.addEventListener('click', e => {
+      if (gameState.isModalOpen) return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      const clickedCol = Math.floor((clickX / rect.width) * MAZE_COLS);
+      const clickedRow = Math.floor((clickY / rect.height) * MAZE_ROWS);
+
+      const dCol = clickedCol - gameState.player.col;
+      const dRow = clickedRow - gameState.player.row;
+
+      // 允許點擊上下左右 1 格，或同一行/同一列方向一步步前進
+      if (Math.abs(dCol) + Math.abs(dRow) === 1) {
+        tryMovePlayer(dCol, dRow);
+      } else if (dCol === 0 && dRow !== 0) {
+        tryMovePlayer(0, Math.sign(dRow));
+      } else if (dRow === 0 && dCol !== 0) {
+        tryMovePlayer(Math.sign(dCol), 0);
+      }
+    });
+
+    // 彈窗與功能按鈕事件綁定
+    document.getElementById('start-game-btn').addEventListener('click', () => {
+      sfx.init();
+      introModal.classList.add('hidden');
+      introModal.classList.remove('flex');
+      gameState.isModalOpen = false;
+    });
+
+    document.getElementById('help-btn').addEventListener('click', () => {
+      gameState.isModalOpen = true;
+      introModal.classList.remove('hidden');
+      introModal.classList.add('flex');
+    });
+
+    document.getElementById('close-locked-btn').addEventListener('click', () => {
+      lockedModal.classList.add('hidden');
+      lockedModal.classList.remove('flex');
+      gameState.isModalOpen = false;
+    });
+
+    document.getElementById('close-bust-btn').addEventListener('click', () => {
+      bustModal.classList.add('hidden');
+      bustModal.classList.remove('flex');
+      gameState.isModalOpen = false;
+    });
+
+    document.getElementById('shatter-confirm-btn').addEventListener('click', confirmShatterBarrier);
+
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      window.location.reload();
+    });
+
+    document.getElementById('replay-level3-btn').addEventListener('click', () => {
+      window.location.reload();
+    });
+
+    document.getElementById('download-pioneer-cert-btn').addEventListener('click', downloadPioneerCertificate);
+
+    document.getElementById('mute-toggle-btn').addEventListener('click', e => {
+      sfx.muted = !sfx.muted;
+      e.currentTarget.innerHTML = sfx.muted
+        ? '🔇 <span class="hidden lg:inline">已靜音</span>'
+        : '🔊 <span class="hidden lg:inline">音效開</span>';
+    });
+
+    // 視窗尺寸調整與啟動渲染迴圈
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      renderInventory();
+      requestAnimationFrame(drawMazeScene);
+    };
+  </script>
+</body>
+</html>

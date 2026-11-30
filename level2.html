@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDGs 性別平權 - 第二關：跨領域探索島</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+    body {
+      background: linear-gradient(180deg, #0077B6 0%, #00B4D8 45%, #48CAE4 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #1D3557;
+      user-select: none;
+    }
+
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      border-bottom: 3px solid #FF3A21;
+    }
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sdg-badge {
+      background: #FF3A21;
+      color: #fff;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #1D3557;
+    }
+    .score-board {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-weight: 700;
+      font-size: 1.02rem;
+    }
+    .progress-pill {
+      background: #E0F7FA;
+      border: 2px solid #00ACC1;
+      color: #006064;
+      padding: 6px 14px;
+      border-radius: 20px;
+    }
+    .score-pill {
+      background: #FFF3E0;
+      border: 2px solid #FF9800;
+      color: #E65100;
+      padding: 6px 14px;
+      border-radius: 20px;
+    }
+
+    .archipelago-map {
+      position: relative;
+      width: 100%;
+      max-width: 1180px;
+      height: 760px;
+      margin: 76px auto 20px;
+      background: radial-gradient(circle at 50% 50%, #48CAE4 0%, #0096C7 65%, #023E8A 100%);
+      border-radius: 24px;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.25);
+      border: 6px solid #E0FBFC;
+      overflow: hidden;
+    }
+
+    .hint-banner {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.94);
+      padding: 8px 20px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #1D3557;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    .bridges-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .bridge-line {
+      stroke: #BC8A5F;
+      stroke-width: 14;
+      stroke-dasharray: 10 8;
+      stroke-linecap: round;
+      opacity: 0.75;
+      transition: all 0.5s ease;
+    }
+    .bridge-line.lit {
+      stroke: #FFD166;
+      stroke-width: 16;
+      stroke-dasharray: none;
+      opacity: 1;
+      filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.9));
+    }
+
+    .wave {
+      position: absolute;
+      font-size: 1.8rem;
+      opacity: 0.45;
+      pointer-events: none;
+      animation: floatWave 4s ease-in-out infinite;
+    }
+    @keyframes floatWave {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .island {
+      position: absolute;
+      width: 168px;
+      height: 148px;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s ease, filter 0.25s ease;
+      z-index: 20;
+    }
+    .island:hover:not(.completed) {
+      transform: translate(-50%, -56%) scale(1.07);
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,0.3));
+    }
+    .island.completed {
+      cursor: default;
+    }
+    .island-graphic {
+      position: relative;
+      width: 136px;
+      height: 92px;
+      background: radial-gradient(ellipse at center, #FFE599 0%, #F4A261 75%, #E76F51 100%);
+      border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+      border: 4px solid #FFF3B0;
+      box-shadow: 0 8px 0 #0077B6, 0 12px 20px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+    }
+    .island-grass {
+      position: absolute;
+      top: 6px;
+      width: 108px;
+      height: 58px;
+      background: #52B788;
+      border-radius: 50%;
+      z-index: 1;
+    }
+    .island-icon {
+      position: relative;
+      z-index: 2;
+      transform: translateY(-6px);
+    }
+    .island-tag {
+      margin-top: 8px;
+      background: #FFFFFF;
+      border: 2px solid #023E8A;
+      color: #023E8A;
+      font-size: 0.85rem;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 14px;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.18);
+      text-align: center;
+      white-space: nowrap;
+    }
+    .island-sub {
+      font-size: 0.72rem;
+      color: #FF3A21;
+      display: block;
+      font-weight: 900;
+    }
+    .island.completed.correct .island-tag {
+      background: #D8F3DC;
+      border-color: #2D6A4F;
+      color: #1B4332;
+    }
+    .island.completed.wrong .island-tag {
+      background: #FFCCD5;
+      border-color: #C9184A;
+      color: #800F2F;
+    }
+    .flag-badge {
+      position: absolute;
+      top: -12px;
+      right: 8px;
+      font-size: 1.6rem;
+      z-index: 5;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+      animation: popIn 0.3s ease;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 27, 42, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 16px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 640px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 22px;
+      padding: 26px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.35);
+      border-top: 8px solid #0096C7;
+      animation: popIn 0.25s ease;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .sdg-link-badge {
+      background: #E0F7FA;
+      color: #006064;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+    }
+    .task-type-badge {
+      background: #FFF3E0;
+      color: #E65100;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+    }
+    .q-title {
+      font-size: 1.18rem;
+      font-weight: 800;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      color: #1D3557;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .option-btn {
+      text-align: left;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 2px solid #CFD8DC;
+      background: #F8FAFC;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+      color: #263238;
+    }
+    .option-btn:hover:not(:disabled) {
+      border-color: #0096C7;
+      background: #E0F7FA;
+    }
+    .option-btn.correct-ans { background: #D8F3DC !important; border-color: #2D6A4F !important; color: #1B4332 !important; }
+    .option-btn.wrong-ans { background: #FFCCD5 !important; border-color: #C9184A !important; color: #800F2F !important; }
+
+    .match-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .match-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .match-col-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #457B9D;
+      text-align: center;
+      margin-bottom: 2px;
+    }
+    .match-card {
+      padding: 12px;
+      border-radius: 12px;
+      border: 2px solid #B0BEC5;
+      background: #F8FAFC;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .match-card:hover:not(.matched) {
+      border-color: #0096C7;
+      background: #E0F7FA;
+    }
+    .match-card.selected {
+      border-color: #FF9800;
+      background: #FFF3E0;
+      box-shadow: 0 0 0 3px rgba(255, 152, 0, 0.25);
+    }
+    .match-card.matched {
+      border-color: #2D6A4F;
+      background: #D8F3DC;
+      color: #1B4332;
+      cursor: default;
+    }
+    .match-card.shake {
+      border-color: #C9184A;
+      background: #FFCCD5;
+      animation: shakeAnim 0.3s ease;
+    }
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .feedback-box {
+      margin-top: 14px;
+      padding: 12px 15px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      display: none;
+    }
+    .feedback-box.show { display: block; }
+    .feedback-box.good { background: #D8F3DC; color: #1B4332; border-left: 5px solid #2D6A4F; }
+    .feedback-box.bad { background: #FFCCD5; color: #800F2F; border-left: 5px solid #C9184A; }
+
+    .action-btn {
+      margin-top: 16px;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: #0096C7;
+      transition: background 0.2s, transform 0.15s;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+    .action-btn:hover { background: #0077B6; transform: translateY(-1px); }
+    .action-btn.retry { background: #E63946; }
+    .action-btn.retry:hover { background: #C1121F; }
+    .action-btn.next-stage {
+      background: linear-gradient(135deg, #2D6A4F 0%, #40916C 100%);
+      box-shadow: 0 6px 16px rgba(45, 106, 79, 0.35);
+      font-size: 1.12rem;
+    }
+    .action-btn.next-stage:hover {
+      background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%);
+    }
+
+    .next-preview-card {
+      background: #F1F8E9;
+      border: 2px dashed #558B2F;
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin: 14px 0;
+      text-align: left;
+    }
+    .next-preview-card h3 {
+      color: #2E7D32;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .next-preview-card p {
+      color: #33691E;
+      font-size: 0.93rem;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 10px 14px; flex-wrap: wrap; gap: 6px; }
+      h1 { font-size: 1.05rem; }
+      .archipelago-map { height: 660px; margin-top: 94px; border-radius: 14px; }
+      .island { width: 122px; height: 118px; }
+      .island-graphic { width: 98px; height: 68px; font-size: 1.9rem; }
+      .island-grass { width: 76px; height: 42px; }
+      .island-tag { font-size: 0.72rem; padding: 3px 8px; }
+      .match-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-area">
+      <span class="sdg-badge">SDG 5 × SDGs</span>
+      <h1>SDGs 性別平權（第二關：跨領域探索島）</h1>
+    </div>
+    <div class="score-board">
+      <div class="progress-pill">已探索：<span id="answeredCount">0</span> / 6 島</div>
+      <div class="score-pill">答對題數：<span id="correctCount">0</span> 題</div>
+    </div>
+  </header>
+
+  <main class="archipelago-map" id="archipelagoMap">
+    <div class="hint-banner">🏝️ 航向 6 座跨領域探索島，完成配對與情境任務（答對 5 題以上即可前往第三關迷宮！）</div>
+
+    <svg class="bridges-svg" viewBox="0 0 1180 760" preserveAspectRatio="none">
+      <line id="bridge-0" class="bridge-line" x1="212" y1="205" x2="590" y2="182" />
+      <line id="bridge-1" class="bridge-line" x1="590" y1="182" x2="968" y2="212" />
+      <line id="bridge-2" class="bridge-line" x1="968" y1="212" x2="944" y2="547" />
+      <line id="bridge-3" class="bridge-line" x1="944" y1="547" x2="590" y2="577" />
+      <line id="bridge-4" class="bridge-line" x1="590" y1="577" x2="236" y2="547" />
+    </svg>
+
+    <div class="wave" style="top: 12%; left: 36%;">⛵</div>
+    <div class="wave" style="top: 40%; left: 48%; animation-delay: 1s;">🌊</div>
+    <div class="wave" style="top: 66%; left: 38%; animation-delay: 2s;">🐬</div>
+    <div class="wave" style="top: 38%; right: 26%; animation-delay: 1.5s;">🌊</div>
+  </main>
+
+  <div class="modal-overlay" id="taskModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="sdg-link-badge" id="modalSdgTag">SDG 5 × SDG 4</span>
+        <span class="task-type-badge" id="modalTypeTag">觀念配對連連看</span>
+      </div>
+      <div class="q-title" id="taskTitle">任務標題</div>
+      <div id="taskBody"></div>
+      <div class="feedback-box" id="feedbackBox"></div>
+      <button class="action-btn" id="closeTaskBtn" style="display:none;">繼續航向下一座島嶼</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="resultModal">
+    <div class="modal-box" style="text-align:center;">
+      <div id="resultContent"></div>
+    </div>
+  </div>
+
+  <script>
+    const islandsData = [
+      {
+        name: "教育之島",
+        sdgLink: "SDG 5 × SDG 4 優質教育",
+        icon: "📚",
+        x: 18, y: 27,
+        type: "match",
+        title: "【教育平權連連看】請先點選左側「教育現況挑戰」，再點選右側對應的「平權行動解方」完成 3 組配對：",
+        pairs: [
+          { left: "偏鄉女童因家務負擔被迫輟學", right: "提供女童獎學金與課後照顧支持" },
+          { left: "教科書中只有男性科學家插圖", right: "納入多元性別典範，打破學科刻板印象" },
+          { left: "校園缺乏生理期友善衛生設施", right: "設置性別友善廁所與免費生理用品" }
+        ],
+        explanation: "消除教育中的性別落差（SDG 4.5），能讓每位女童與男童都擁有平等發展潛能的機會！"
+      },
+      {
+        name: "職場之島",
+        sdgLink: "SDG 5 × SDG 8 尊嚴就業",
+        icon: "💼",
+        x: 50, y: 24,
+        type: "quiz",
+        title: "【職場情境抉擇】新創公司正在招募工程團隊主管，人資發現女性求職者比例偏低，且面試時有人問女性候選人「未來幾年有結婚生子打算嗎？」。最符合 SDG 5 與 SDG 8 的做法是？",
+        options: [
+          "維持現狀，因為工程主管本來就比較適合男性",
+          "禁止面試詢問婚育隱私，改以專業能力評估，並建立友善育兒與彈性工時制度",
+          "直接錄取所有女性求職者，完全不看專業能力",
+          "在徵才廣告註明「限男性或無生育計畫者應徵」"
+        ],
+        answer: 1,
+        explanation: "面試詢問婚育計畫已違反《性別平等工作法》！建立無偏見招募與友善家庭職場，才能促進永續經濟成長。"
+      },
+      {
+        name: "健康之島",
+        sdgLink: "SDG 5 × SDG 3 健康與福祉",
+        icon: "🏥",
+        x: 82, y: 28,
+        type: "match",
+        title: "【健康福祉連連看】將左側的「健康平權議題」與右側的「正確保障措施」進行配對：",
+        pairs: [
+          { left: "孕產婦在偏遠地區缺乏產檢資源", right: "普及社區婦幼醫療與完善產前照護" },
+          { left: "青少年對身體界線與避孕知識不足", right: "推行適齡且尊重隱私的全面性教育" },
+          { left: "家庭暴力受害者不敢向外求援", right: "建立 113 保護專線與醫療社工庇護網" }
+        ],
+        explanation: "保障生殖健康權與身心安全（SDG 3.7 & SDG 5.6），是實現全民健康福祉不可或缺的基石。"
+      },
+      {
+        name: "氣候行動島",
+        sdgLink: "SDG 5 × SDG 13 氣候行動",
+        icon: "🌱",
+        x: 80, y: 72,
+        type: "match",
+        title: "【氣候正義連連看】氣候變遷對不同性別造成不同衝擊，請配對正確的「氣候韌性解方」：",
+        pairs: [
+          { left: "乾旱時女性需走更遠的路取水", right: "在社區建置太陽能抽水與淨水設施" },
+          { left: "女性小農缺乏耐旱作物耕作技術", right: "提供女性農民氣候智慧農業培訓與資金" },
+          { left: "防災委員會缺乏女性與弱勢代表", right: "納入女性參與社區防災與環境決策" }
+        ],
+        explanation: "研究顯示，當女性參與環境與氣候決策（SDG 13.b）時，社區的防災與資源分配效率會顯著提升！"
+      },
+      {
+        name: "減貧之島",
+        sdgLink: "SDG 5 × SDG 1 消除貧窮",
+        icon: "🌾",
+        x: 50, y: 76,
+        type: "quiz",
+        title: "【經濟賦權情境】在許多農村地區，女性雖然承擔了超過一半的農業生產，卻因為傳統習俗無法繼承土地或向銀行貸款。哪項政策最能同時推進 SDG 1（消除貧窮）與 SDG 5？",
+        options: [
+          "立法保障女性平等的土地繼承權、財產權與微型創業貸款管道",
+          "規定女性只能從事無薪的家庭農務工作",
+          "將所有農業補助金全部發放給村裡的男性戶長",
+          "禁止女性開設個人銀行帳戶"
+        ],
+        answer: 0,
+        explanation: "SDG 5.a 明確要求進行改革，賦予婦女平等的經濟資源權利，包括土地所有權與金融服務，是打破世代貧窮的關鍵。"
+      },
+      {
+        name: "科技創新島",
+        sdgLink: "SDG 5 × SDG 9 產業與創新",
+        icon: "🚀",
+        x: 20, y: 72,
+        type: "quiz",
+        title: "【AI 與科技平權】某科技公司開發了一套「履歷篩選 AI」，卻發現系統自動降低了包含「女子大學」或「女性社團」字樣的履歷分數。工程團隊該如何解決這個問題？",
+        options: [
+          "繼續使用該系統，認為演算法絕對客觀不會出錯",
+          "檢視並修正訓練資料中的歷史性別偏見，並納入多元性別工程師共同測試",
+          "乾脆把所有女性求職者的履歷直接刪除",
+          "只用來篩選行政職缺，技術職缺不開放給女性"
+        ],
+        answer: 1,
+        explanation: "SDG 5.b 強調善用資通訊科技促進婦女賦權。AI 演算法若使用帶有歷史偏見的資料訓練，就會複製歧視，必須透過多元團隊進行演算法倫理修正！"
+      }
+    ];
+
+    let answeredCount = 0;
+    let correctCount = 0;
+    let currentIslandIdx = null;
+    const completedIslands = new Array(islandsData.length).fill(false);
+
+    const mapEl = document.getElementById("archipelagoMap");
+    const taskModal = document.getElementById("taskModal");
+    const resultModal = document.getElementById("resultModal");
+
+    function initMap() {
+      islandsData.forEach((island, idx) => {
+        const el = document.createElement("div");
+        el.className = "island";
+        el.id = `island-${idx}`;
+        el.style.left = `${island.x}%`;
+        el.style.top = `${island.y}%`;
+        el.innerHTML = `
+          <div class="island-graphic">
+            <div class="island-grass"></div>
+            <span class="island-icon">${island.icon}</span>
+          </div>
+          <div class="island-tag">
+            ${island.name}
+            <span class="island-sub">${island.sdgLink.split(" ")[0]} × ${island.sdgLink.split(" ")[2]}</span>
+          </div>
+        `;
+        el.addEventListener("click", () => openIslandTask(idx));
+        mapEl.appendChild(el);
+      });
+    }
+
+    function openIslandTask(idx) {
+      if (completedIslands[idx]) return;
+      currentIslandIdx = idx;
+      const data = islandsData[idx];
+
+      document.getElementById("modalSdgTag").textContent = data.sdgLink;
+      document.getElementById("modalTypeTag").textContent = data.type === "match" ? "🔗 觀念配對連連看" : "💡 跨領域情境抉擇";
+      document.getElementById("taskTitle").textContent = data.title;
+
+      const feedbackBox = document.getElementById("feedbackBox");
+      feedbackBox.className = "feedback-box";
+      feedbackBox.innerHTML = "";
+
+      const closeBtn = document.getElementById("closeTaskBtn");
+      closeBtn.style.display = "none";
+
+      const taskBody = document.getElementById("taskBody");
+      taskBody.innerHTML = "";
+
+      if (data.type === "quiz") {
+        renderQuiz(data, taskBody);
+      } else {
+        renderMatchGame(data, taskBody);
+      }
+
+      taskModal.classList.add("active");
+    }
+
+    function renderQuiz(data, container) {
+      const list = document.createElement("div");
+      list.className = "options-list";
+
+      data.options.forEach((opt, optIdx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = `${String.fromCharCode(65 + optIdx)}. ${opt}`;
+        btn.addEventListener("click", () => {
+          const allBtns = list.querySelectorAll(".option-btn");
+          allBtns.forEach(b => b.disabled = true);
+
+          const isCorrect = optIdx === data.answer;
+          if (isCorrect) {
+            btn.classList.add("correct-ans");
+          } else {
+            btn.classList.add("wrong-ans");
+            allBtns[data.answer].classList.add("correct-ans");
+          }
+          finishIslandTask(isCorrect, data.explanation);
+        });
+        list.appendChild(btn);
+      });
+
+      container.appendChild(list);
+    }
+
+    function renderMatchGame(data, container) {
+      let selectedLeft = null;
+      let matchedCount = 0;
+      let mistakes = 0;
+
+      const grid = document.createElement("div");
+      grid.className = "match-grid";
+
+      const leftCol = document.createElement("div");
+      leftCol.className = "match-col";
+      leftCol.innerHTML = `<div class="match-col-title">📌 現況挑戰（先點選）</div>`;
+
+      const rightCol = document.createElement("div");
+      rightCol.className = "match-col";
+      rightCol.innerHTML = `<div class="match-col-title">✨ 平權行動解方（再配對）</div>`;
+
+      const rightItems = data.pairs.map((p, i) => ({ text: p.right, pairId: i }))
+                                   .sort(() => Math.random() - 0.5);
+
+      data.pairs.forEach((pair, pairId) => {
+        const card = document.createElement("div");
+        card.className = "match-card";
+        card.textContent = pair.left;
+        card.dataset.pairId = pairId;
+        card.addEventListener("click", () => {
+          if (card.classList.contains("matched")) return;
+          leftCol.querySelectorAll(".match-card").forEach(c => c.classList.remove("selected"));
+          card.classList.add("selected");
+          selectedLeft = card;
+        });
+        leftCol.appendChild(card);
+      });
+
+      rightItems.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "match-card";
+        card.textContent = item.text;
+        card.dataset.pairId = item.pairId;
+        card.addEventListener("click", () => {
+          if (card.classList.contains("matched") || !selectedLeft) return;
+
+          if (selectedLeft.dataset.pairId === card.dataset.pairId) {
+            selectedLeft.classList.remove("selected");
+            selectedLeft.classList.add("matched");
+            card.classList.add("matched");
+            selectedLeft = null;
+            matchedCount++;
+
+            if (matchedCount === data.pairs.length) {
+              const isSuccess = mistakes <= 1;
+              const extraNote = isSuccess
+                ? data.explanation
+                : `雖然完成配對，但過程中嘗試錯誤了 ${mistakes} 次（超過 1 次容錯），本島不計入答對題數。${data.explanation}`;
+              finishIslandTask(isSuccess, extraNote);
+            }
+          } else {
+            mistakes++;
+            card.classList.add("shake");
+            setTimeout(() => card.classList.remove("shake"), 350);
+          }
+        });
+        rightCol.appendChild(card);
+      });
+
+      grid.appendChild(leftCol);
+      grid.appendChild(rightCol);
+      container.appendChild(grid);
+    }
+
+    function finishIslandTask(isCorrect, explanation) {
+      completedIslands[currentIslandIdx] = true;
+      answeredCount++;
+
+      const islandEl = document.getElementById(`island-${currentIslandIdx}`);
+      islandEl.classList.add("completed", isCorrect ? "correct" : "wrong");
+
+      const flag = document.createElement("div");
+      flag.className = "flag-badge";
+      flag.textContent = isCorrect ? "🚩" : "⚠️";
+      islandEl.querySelector(".island-graphic").appendChild(flag);
+
+      if (currentIslandIdx > 0) {
+        const prevBridge = document.getElementById(`bridge-${currentIslandIdx - 1}`);
+        if (prevBridge) prevBridge.classList.add("lit");
+      }
+      if (currentIslandIdx < 5) {
+        const nextBridge = document.getElementById(`bridge-${currentIslandIdx}`);
+        if (nextBridge) nextBridge.classList.add("lit");
+      }
+
+      const feedbackBox = document.getElementById("feedbackBox");
+      if (isCorrect) {
+        correctCount++;
+        feedbackBox.className = "feedback-box show good";
+        feedbackBox.innerHTML = `<strong>🎉 任務成功！</strong> ${explanation}`;
+      } else {
+        feedbackBox.className = "feedback-box show bad";
+        feedbackBox.innerHTML = `<strong>💡 再接再厲！</strong> ${explanation}`;
+      }
+
+      document.getElementById("answeredCount").textContent = answeredCount;
+      document.getElementById("correctCount").textContent = correctCount;
+
+      const closeBtn = document.getElementById("closeTaskBtn");
+      closeBtn.textContent = answeredCount === islandsData.length ? "查看第二關總結算" : "繼續航向下一座島嶼";
+      closeBtn.style.display = "block";
+    }
+
+    document.getElementById("closeTaskBtn").addEventListener("click", () => {
+      taskModal.classList.remove("active");
+      if (answeredCount === islandsData.length) {
+        showFinalResult();
+      }
+    });
+
+    // 顯示結算畫面（答對 >= 5 題跳轉至第三關 certificate.html）
+    function showFinalResult() {
+      const resultContent = document.getElementById("resultContent");
+      const passed = correctCount >= 5;
+
+      if (passed) {
+        resultContent.innerHTML = `
+          <div style="font-size:3.4rem; margin-bottom:8px;">⛵✨</div>
+          <h2 style="font-size:1.5rem; font-weight:900; color:#1B4332; margin-bottom:8px;">
+            恭喜通過第二關：跨領域探索島！
+          </h2>
+          <p style="font-size:1.05rem; color:#37474F; line-height:1.6; margin-bottom:10px;">
+            你在 6 座跨領域島嶼中成功點亮了 <strong>${correctCount} / 6</strong> 座平權燈塔！<br>
+            通往最終試煉的航道已經開啟，準備好迎接最後的挑戰了嗎？
+          </p>
+          <div class="next-preview-card">
+            <h3>🌿 下一關預告：第三關《性別刻板印象花園迷宮》</h3>
+            <p>
+              在神秘的花園迷宮中，隱藏著 5 項「平權道具」與 5 道「刻板印象路障」。<br>
+              收集道具、擊碎偏見迷思，抵達終點大門即可獲頒<strong>「SDGs 性別平權三部曲大滿貫證書」</strong>！
+            </p>
+          </div>
+          <a href="certificate.html" class="action-btn next-stage">前往第三關：破除迷思迷宮 ➔</a>
+          <button class="action-btn" style="margin-top:10px; background:#546E7A;" onclick="location.reload()">重新挑戰本關</button>
+        `;
+      } else {
+        resultContent.innerHTML = `
+          <div style="font-size:3.2rem; margin-bottom:8px;">🧭</div>
+          <h2 style="font-size:1.5rem; font-weight:900; color:#C1121F; margin-bottom:8px;">
+            還差一點點就能解鎖第三關囉！
+          </h2>
+          <p style="font-size:1.05rem; color:#37474F; line-height:1.6; margin-bottom:18px;">
+            你在第二關答對了 <strong>${correctCount}</strong> 題（過關門檻需答對 <strong>5 題以上</strong>）。<br>
+            重新揚帆航行，再次探索 SDGs 跨領域的性別平權連結吧！
+          </p>
+          <button class="action-btn retry" onclick="location.reload()">🔄 重新挑戰第二關</button>
+        `;
+      }
+
+      resultModal.classList.add("active");
+    }
+
+    initMap();
+  </script>
+</body>
+</html>
